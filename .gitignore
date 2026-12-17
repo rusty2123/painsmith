@@ -1,0 +1,18 @@
+# macOS / Windows junk
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/
+.idea/
+
+# Secrets (never commit these)
+.env
+.env.*
+
+# Only needed if you use npm or a build tool
+node_modules/
+dist/
+
+# Logs
+*.log

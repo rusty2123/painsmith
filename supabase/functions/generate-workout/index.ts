@@ -1,0 +1,210 @@
+// Generates a creative bike or run workout with Claude.
+// Secrets: ANTHROPIC_API_KEY (required), ANTHROPIC_MODEL (optional), DAILY_LIMIT (optional).
+
+import { corsHeaders, json, requireUser, serviceClient } from '../_shared/common.ts';
+import { COACHING_GUIDE } from './coaching-guide.ts';
+
+const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
+const DAILY_LIMIT = Number(Deno.env.get('DAILY_LIMIT') || 30);
+
+const BIKE_FOCUS: Record<string, string> = {
+  endurance: 'Endurance (zone 2)',
+  sweet_spot: 'Sweet spot',
+  ftp: 'FTP / threshold',
+  vo2: 'VO2 max',
+  sprint: 'Sprint / neuromuscular',
+};
+const RUN_FOCUS: Record<string, string> = {
+  easy: 'Easy',
+  marathon: 'Marathon pace',
+  threshold: 'Threshold',
+  interval: 'VO2 max (interval pace)',
+  repetition: 'Repetition (about mile race pace)',
+  fast_rep: 'Fast repetition (about 800m race pace)',
+  sprint: 'Sprint',
+};
+
+const BIKE_SPARKS = [
+  'a ladder or pyramid', 'over-unders that cross threshold', 'a cadence-play set (high and low rpm at the same power)',
+  'descending interval lengths with rising power', 'a broken interval (long effort split by tiny recoveries)',
+  'surges on top of a steady effort', 'a progressive build that finishes hardest', 'mixed-zone blocks that tell a story (like a breakaway)',
+  'micro-intervals (e.g. 30/15s or 40/20s)', 'a hard start that settles into the target zone', 'a finisher set that is different from the main set',
+];
+const RUN_SPARKS = [
+  'a ladder down', 'a pyramid', 'cut-downs where each rep gets faster', 'mixed-pace sets that move between two or three paces',
+  'a broken tempo (long reps with short jogs)', 'a fartlek on time instead of distance', 'sets with walk recoveries between sets and jog recoveries between reps',
+  'a progression that finishes at a faster pace than the focus', 'a pre-fatigue block at a slower pace followed by faster reps',
+  'a race-simulation that mimics a tactical finish', 'a speed finisher (strides or short fast reps) after the main set',
+];
+
+const runLeaf = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['warmup', 'cooldown', 'run', 'jog', 'walk', 'rest'] },
+    distance_m: { type: 'number', description: 'Distance in meters. Use this OR seconds. Never for rest.' },
+    seconds: { type: 'number', description: 'Duration in seconds. Use this OR distance_m.' },
+    pace: { type: 'string', enum: ['easy', 'marathon', 'threshold', 'interval', 'repetition', 'fast_rep', 'sprint', 'jog', 'walk', 'rest'] },
+    label: { type: 'string', description: 'Optional short cue, max 40 characters.' },
+  },
+  required: ['kind', 'pace'],
+};
+const bikeLeaf = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['warmup', 'cooldown', 'steady', 'ramp', 'recovery', 'sprint', 'freeride'] },
+    seconds: { type: 'number' },
+    power_start: { type: 'number', description: 'Fraction of FTP, e.g. 0.9' },
+    power_end: { type: 'number', description: 'For warmup, cooldown and ramp: ending fraction of FTP' },
+    cadence: { type: 'number', description: 'Optional target rpm' },
+    label: { type: 'string', description: 'Optional short cue shown on screen, max 40 characters.' },
+  },
+  required: ['kind', 'seconds', 'power_start'],
+};
+
+function schemaFor(leaf: Record<string, unknown>) {
+  const innerRepeat = {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['repeat'] },
+      reps: { type: 'integer', minimum: 1, maximum: 40 },
+      label: { type: 'string' },
+      steps: { type: 'array', items: leaf },
+    },
+    required: ['kind', 'reps', 'steps'],
+  };
+  const outerRepeat = {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['repeat'] },
+      reps: { type: 'integer', minimum: 1, maximum: 20 },
+      label: { type: 'string', description: 'Set name, e.g. "Ladder"' },
+      steps: { type: 'array', items: { anyOf: [leaf, innerRepeat] } },
+    },
+    required: ['kind', 'reps', 'steps'],
+  };
+  return {
+    type: 'object',
+    properties: {
+      plan: { type: 'string', description: 'Think first: purpose, recovery logic, and the arithmetic for the total. 3-8 sentences.' },
+      title: { type: 'string', description: 'Catchy, specific name, max 40 characters' },
+      summary: { type: 'string', description: 'One or two sentences describing the session' },
+      why: { type: 'string', description: 'Coach rationale: what this trains and how it should feel, 2-4 sentences' },
+      tips: { type: 'array', items: { type: 'string' }, description: '2-4 short execution tips' },
+      chosen_focus: { type: 'string', description: 'The focus key used (matters when the user said surprise me)' },
+      chosen_total: { type: 'number', description: 'Total minutes (bike) or miles (run) you designed for' },
+      steps: { type: 'array', items: { anyOf: [leaf, outerRepeat] } },
+    },
+    required: ['plan', 'title', 'summary', 'why', 'tips', 'chosen_focus', 'chosen_total', 'steps'],
+  };
+}
+
+const fmt = (sec: number) => {
+  const s = Math.round(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const pick = <T>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
+
+type Pace = { target: number; fast: number; slow: number };
+
+function buildPrompt(body: Record<string, any>, recentTitles: string[]) {
+  const notes = String(body.notes || '').slice(0, 300).trim();
+  const lines: string[] = [];
+
+  if (body.sport === 'bike') {
+    lines.push('Design an indoor smart-trainer ride for Zwift. Steady blocks run in ERG mode; sprint steps run with ERG off.');
+    lines.push(BIKE_FOCUS[body.focus]
+      ? `Focus: ${BIKE_FOCUS[body.focus]} (key "${body.focus}").`
+      : `Focus: surprise me. Pick one of ${Object.keys(BIKE_FOCUS).join(', ')} and set chosen_focus to it.`);
+    lines.push(body.duration_minutes
+      ? `Total length: exactly ${body.duration_minutes} minutes including warmup and cooldown.`
+      : 'Total length: surprise me. Choose 45-105 minutes that suit the focus and set chosen_total.');
+    lines.push(`Creative spark (use it, twist it, or ignore it if something better fits): ${pick(BIKE_SPARKS)}.`);
+  } else {
+    const paces: Record<string, Pace> = body.paces || {};
+    const paceLines = Object.entries(paces)
+      .filter(([k]) => k !== 'walk')
+      .map(([k, p]) => `- ${k}: ${fmt(p.target)}/mi (400m in ${fmt((p.target * 400) / 1609.344)}, 100m in ${((p.target * 100) / 1609.344).toFixed(1)}s)`)
+      .join('\n');
+    lines.push('Design a running session.');
+    lines.push(`Athlete VDOT ${Number(body.vdot).toFixed(1)}. Training paces:\n${paceLines}`);
+    lines.push(RUN_FOCUS[body.focus]
+      ? `Pace focus: ${RUN_FOCUS[body.focus]} (key "${body.focus}").`
+      : `Pace focus: surprise me. Pick one of ${Object.keys(RUN_FOCUS).join(', ')} and set chosen_focus to it.`);
+    lines.push(body.total_miles
+      ? `Total distance: ${body.total_miles} miles including warmup, recoveries and cooldown.`
+      : 'Total distance: surprise me. Choose a total that suits this athlete and focus (3-10 miles) and set chosen_total.');
+    lines.push(`Creative spark (use it, twist it, or ignore it if something better fits): ${pick(RUN_SPARKS)}.`);
+  }
+  if (recentTitles.length) lines.push(`Recent sessions this athlete already got (make this one clearly different): ${recentTitles.join('; ')}.`);
+  if (notes) lines.push(`Athlete note: ${notes}`);
+  lines.push('Follow the coaching guide, especially the recovery rules. Call create_workout with the finished session.');
+  return lines.join('\n\n');
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  const db = serviceClient();
+  const user = await requireUser(req, db);
+  if (user instanceof Response) return user;
+
+  let body: Record<string, any>;
+  try { body = await req.json(); } catch { return json({ error: 'Bad JSON' }, 400); }
+  if (!['bike', 'run'].includes(body.sport)) return json({ error: 'sport must be bike or run' }, 400);
+  if (body.sport === 'run' && !(Number(body.vdot) > 20 && body.paces)) {
+    return json({ error: 'Runs need a race time first' }, 400);
+  }
+  if (body.duration_minutes != null) body.duration_minutes = Math.min(300, Math.max(15, Number(body.duration_minutes)));
+  if (body.total_miles != null) body.total_miles = Math.min(26, Math.max(1, Number(body.total_miles)));
+
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!apiKey) return json({ error: 'The server is missing ANTHROPIC_API_KEY' }, 500);
+
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { count } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id).gte('created_at', since);
+  if ((count ?? 0) >= DAILY_LIMIT) {
+    return json({ error: `Daily limit of ${DAILY_LIMIT} workouts reached. Try again tomorrow.` }, 429);
+  }
+
+  const { data: recent } = await db.from('workouts').select('title')
+    .eq('user_id', user.id).eq('sport', body.sport)
+    .order('created_at', { ascending: false }).limit(8);
+  const recentTitles = (recent || []).map((r) => r.title).filter(Boolean);
+
+  const tool = {
+    name: 'create_workout',
+    description: 'Return the finished structured workout.',
+    input_schema: schemaFor(body.sport === 'bike' ? bikeLeaf : runLeaf),
+  };
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 6000,
+      system: [{ type: 'text', text: COACHING_GUIDE, cache_control: { type: 'ephemeral' } }],
+      tools: [tool],
+      tool_choice: { type: 'tool', name: 'create_workout' },
+      messages: [{ role: 'user', content: buildPrompt(body, recentTitles) }],
+    }),
+  });
+
+  if (!resp.ok) {
+    const detail = await resp.text();
+    console.error('Anthropic error', resp.status, detail);
+    return json({ error: `The AI request failed (${resp.status}). Try again in a moment.` }, 502);
+  }
+  const result = await resp.json();
+  const call = (result.content || []).find((c: any) => c.type === 'tool_use');
+  if (!call?.input?.steps?.length) return json({ error: 'The AI returned an empty workout. Try again.' }, 502);
+
+  await db.from('ai_usage').insert({ user_id: user.id });
+  return json({ workout: call.input, model: MODEL });
+});

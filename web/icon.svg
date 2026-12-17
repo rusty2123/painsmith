@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f1115"/>
+  <!-- anvil -->
+  <path d="M96 236h250c0 40 30 62 70 66v24c-46 0-78-14-96-36l-10 56h40v34H162v-34h40l-14-52c-46-6-82-30-92-58z" fill="#f97316"/>
+  <!-- sparks -->
+  <g stroke="#facc15" stroke-width="16" stroke-linecap="round">
+    <path d="M250 196l-14-46"/><path d="M292 200l22-40"/><path d="M210 206l-40-26"/>
+  </g>
+</svg>
