@@ -88,13 +88,11 @@ function schemaFor(leaf: Record<string, unknown>) {
       plan: { type: 'string', description: 'Think first: purpose, recovery logic, and the arithmetic for the total. 3-8 sentences.' },
       title: { type: 'string', description: 'Catchy, specific name, max 40 characters' },
       summary: { type: 'string', description: 'One or two sentences describing the session' },
-      why: { type: 'string', description: 'Coach rationale: what this trains and how it should feel, 2-4 sentences' },
-      tips: { type: 'array', items: { type: 'string' }, description: '2-4 short execution tips' },
       chosen_focus: { type: 'string', description: 'The focus key used (matters when the user said surprise me)' },
       chosen_total: { type: 'number', description: 'Total minutes (bike) or miles (run) you designed for' },
       steps: { type: 'array', items: { anyOf: [leaf, outerRepeat] } },
     },
-    required: ['plan', 'title', 'summary', 'why', 'tips', 'chosen_focus', 'chosen_total', 'steps'],
+    required: ['plan', 'title', 'summary', 'chosen_focus', 'chosen_total', 'steps'],
   };
 }
 
@@ -179,30 +177,43 @@ Deno.serve(async (req) => {
     input_schema: schemaFor(body.sport === 'bike' ? bikeLeaf : runLeaf),
   };
 
-  const resp = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 6000,
-      system: [{ type: 'text', text: COACHING_GUIDE, cache_control: { type: 'ephemeral' } }],
-      tools: [tool],
-      tool_choice: { type: 'tool', name: 'create_workout' },
-      messages: [{ role: 'user', content: buildPrompt(body, recentTitles) }],
-    }),
-  });
+  // This model doesn't allow forcing a specific tool, so Claude is asked to call
+  // create_workout and nudged once more if it answers in plain text instead.
+  const messages: any[] = [{ role: 'user', content: buildPrompt(body, recentTitles) }];
+  let call: any = null;
+  for (let attempt = 0; attempt < 2 && !call; attempt++) {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 16000,
+        system: [{ type: 'text', text: COACHING_GUIDE, cache_control: { type: 'ephemeral' } }],
+        tools: [tool],
+        tool_choice: { type: 'auto' },
+        messages,
+      }),
+    });
 
-  if (!resp.ok) {
-    const detail = await resp.text();
-    console.error('Anthropic error', resp.status, detail);
-    return json({ error: `The AI request failed (${resp.status}). Try again in a moment.` }, 502);
+    if (!resp.ok) {
+      const detail = await resp.text();
+      console.error('Anthropic error', resp.status, detail);
+      let reason = '';
+      try { reason = JSON.parse(detail)?.error?.message || ''; } catch { reason = detail.slice(0, 200); }
+      return json({ error: `The AI request failed (${resp.status})${reason ? ': ' + reason : '. Try again in a moment.'}` }, 502);
+    }
+    const result = await resp.json();
+    call = (result.content || []).find((c: any) => c.type === 'tool_use' && c.name === 'create_workout');
+    if (!call) {
+      console.warn('No tool call on attempt', attempt + 1, 'stop_reason:', result.stop_reason);
+      messages.push({ role: 'assistant', content: result.content });
+      messages.push({ role: 'user', content: 'Please call the create_workout tool now with the finished session.' });
+    }
   }
-  const result = await resp.json();
-  const call = (result.content || []).find((c: any) => c.type === 'tool_use');
   if (!call?.input?.steps?.length) return json({ error: 'The AI returned an empty workout. Try again.' }, 502);
 
   await db.from('ai_usage').insert({ user_id: user.id });

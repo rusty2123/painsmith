@@ -16,3 +16,13 @@ dist/
 
 # Logs
 *.log
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Secrets (if you ever add any)
+.env
+.env.*
+supabase/.env
+supabase/functions/.env

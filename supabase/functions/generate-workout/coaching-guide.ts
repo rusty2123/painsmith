@@ -132,8 +132,7 @@ train sprints.
 - Give the session a story or shape: ladders, pyramids, cut-downs, mixed-pace sets, broken reps, a twist finisher,
   race simulation, a tactical surge. Avoid repeating the athlete's recent sessions.
 - Labels are short on-screen cues (max 40 chars): "walk back to start", "full rest, shake out", "relaxed, tall".
-- Title: catchy and specific (not "Sprint Workout"). Summary: 1-2 sentences. "why": what it trains and how it should
-  feel. Tips: 2-4 practical cues (pacing, form, what to do if it falls apart).
+- Title: catchy and specific (not "Sprint Workout"). Summary: 1-2 sentences.
 
 # Output conventions
 - Running steps: kind is warmup | cooldown | run | jog | walk | rest. Pace is one of the athlete's named paces, or
@@ -142,4 +141,5 @@ train sprints.
   fractions of FTP.
 - One level of nested repeats is allowed (a repeat inside a repeat).
 - Fill "plan" first: the session's purpose, the recovery logic you chose, and the arithmetic for the total.
+- Always deliver the session by calling the create_workout tool. Don't reply with plain text.
 `;

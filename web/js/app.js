@@ -621,8 +621,6 @@ function renderResult() {
     </div>
     ${sport === 'bike' ? bikeGraph(workout) : runGraph(workout, paces)}
     <div class="card">${stepsHtml(workout.steps, leaf)}</div>
-    ${workout.why ? `<h2>Why this works</h2><p>${esc(workout.why)}</p>` : ''}
-    ${workout.tips?.length ? `<h2>Tips</h2><ul class="tips">${workout.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${exportCard}
     <details class="card"><summary>Intervals.icu workout text</summary><pre class="icu">${esc(icuText)}</pre>
       <button class="btn-secondary" data-act="copy">Copy</button></details>

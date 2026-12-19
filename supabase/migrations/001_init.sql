@@ -77,3 +77,10 @@ create index if not exists ai_usage_user_created on public.ai_usage (user_id, cr
 insert into public.profiles (id, display_name)
 select id, split_part(email, '@', 1) from auth.users
 on conflict (id) do nothing;
+
+grant usage on schema public to authenticated, service_role;
+grant select, update on public.profiles to authenticated;
+grant select on public.admins to authenticated;
+grant select, insert, update, delete on public.workouts to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
