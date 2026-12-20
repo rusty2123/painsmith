@@ -269,7 +269,7 @@ function stepRace(w) {
       <div><label for="race-distance">Distance</label>
         <select id="race-distance">${RACE_DISTANCES.map((d) => `<option value="${d.id}" ${d.id === w.raceDistance ? 'selected' : ''}>${d.label}</option>`).join('')}</select></div>
       <div><label for="race-time">Time (h:mm:ss or mm:ss)</label>
-        <input id="race-time" inputmode="numeric" placeholder="19:57" value="${esc(w.raceTime)}"></div>
+        <input id="race-time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="19:57" value="${esc(w.raceTime)}"></div>
     </div>
     <div class="card" id="vdot-card">${v ? `<div class="row spread"><span class="muted">Your VDOT</span><span class="vdot-badge">${v.toFixed(1)}</span></div>${paceTableHtml(v)}` : '<p class="muted small" style="margin:0">Enter a time to see your VDOT and training paces.</p>'}</div>`;
 }

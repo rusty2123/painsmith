@@ -18,6 +18,7 @@ web/                      Static site (host anywhere)
   js/app.js               The app
 supabase/
   migrations/001_init.sql Tables + row level security
+  migrations/002_grants.sql Table privileges for the API roles
   functions/
     generate-workout/     Calls Claude, enforces a daily cap
     push-intervals/       Sends a workout to the user's Intervals.icu calendar
@@ -30,7 +31,7 @@ tests/test.mjs            node tests/test.mjs (Node 22.18+)
 ### 1. Supabase project
 1. Create a free project at supabase.com.
 2. In **Authentication → Sign In / Providers**, turn **off** "Allow new users to sign up". Leave the Email provider enabled. With signups off, only you can create accounts.
-3. In **SQL Editor**, paste in `supabase/migrations/001_init.sql` and run it.
+3. In **SQL Editor**, paste in `supabase/migrations/001_init.sql` and run it, then do the same with `supabase/migrations/002_grants.sql`. Both are safe to run again.
 
 ### 2. Make yourself the admin
 1. In **Authentication → Users → Add user → Create new user**, enter `russell@workouts.example.com` (or a real email) and a password. Tick **Auto confirm**.

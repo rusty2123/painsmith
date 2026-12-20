@@ -1,4 +1,6 @@
 -- Workout Builder schema. Paste into Supabase: SQL Editor -> New query -> Run.
+-- Safe to re-run: tables and indexes use "if not exists" and each policy is dropped before it is created.
+-- Grants live in 002_grants.sql; run that next.
 
 -- Per-user settings ---------------------------------------------------------
 create table if not exists public.profiles (
@@ -14,8 +16,10 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles
   for select using (auth.uid() = id);
+drop policy if exists "update own profile" on public.profiles;
 create policy "update own profile" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
 
@@ -40,6 +44,7 @@ create table if not exists public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
 alter table public.admins enable row level security;
+drop policy if exists "see own admin row" on public.admins;
 create policy "see own admin row" on public.admins
   for select using (auth.uid() = user_id);
 
@@ -59,9 +64,13 @@ create table if not exists public.workouts (
 create index if not exists workouts_user_created on public.workouts (user_id, created_at desc);
 
 alter table public.workouts enable row level security;
+drop policy if exists "own workouts select" on public.workouts;
 create policy "own workouts select" on public.workouts for select using (auth.uid() = user_id);
+drop policy if exists "own workouts insert" on public.workouts;
 create policy "own workouts insert" on public.workouts for insert with check (auth.uid() = user_id);
+drop policy if exists "own workouts update" on public.workouts;
 create policy "own workouts update" on public.workouts for update using (auth.uid() = user_id);
+drop policy if exists "own workouts delete" on public.workouts;
 create policy "own workouts delete" on public.workouts for delete using (auth.uid() = user_id);
 
 -- AI usage log for the daily cap. No policies: only the edge function (service role) touches it.
@@ -77,10 +86,3 @@ create index if not exists ai_usage_user_created on public.ai_usage (user_id, cr
 insert into public.profiles (id, display_name)
 select id, split_part(email, '@', 1) from auth.users
 on conflict (id) do nothing;
-
-grant usage on schema public to authenticated, service_role;
-grant select, update on public.profiles to authenticated;
-grant select on public.admins to authenticated;
-grant select, insert, update, delete on public.workouts to authenticated;
-grant all on all tables in schema public to service_role;
-grant usage, select on all sequences in schema public to service_role;
