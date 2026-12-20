@@ -3,29 +3,11 @@
   "type": "message",
   "role": "assistant",
   "model": "claude-sonnet-5-5",
-  "stop_reason": "tool_use",
+  "stop_reason": "end_turn",
   "content": [
-    { "type": "text", "text": "Here is a sweet spot session built around three 10-minute blocks." },
     {
-      "type": "tool_use",
-      "id": "toolu_fixture_bike_ok",
-      "name": "create_workout",
-      "input": {
-        "plan": "Sweet spot focus. Three 10 min blocks at 90% with 3 min easy between them. 10 min warmup + 3 x 13 min + 11 min cooldown = 60 min.",
-        "title": "Three Bridges",
-        "summary": "Three steady sweet spot blocks with a cadence switch in the middle of each.",
-        "chosen_focus": "sweet_spot",
-        "chosen_total": 60,
-        "steps": [
-          { "kind": "warmup", "seconds": 600, "power_start": 0.5, "power_end": 0.75, "label": "easy build" },
-          { "kind": "repeat", "reps": 3, "label": "Bridges", "steps": [
-            { "kind": "steady", "seconds": 300, "power_start": 0.9, "cadence": 90 },
-            { "kind": "steady", "seconds": 300, "power_start": 0.9, "cadence": 70, "label": "same power, low cadence, stay seated and smooth" },
-            { "kind": "recovery", "seconds": 180, "power_start": 0.5 }
-          ] },
-          { "kind": "cooldown", "seconds": 660, "power_start": 0.6, "power_end": 0.4 }
-        ]
-      }
+      "type": "text",
+      "text": "{\"plan\": \"Sweet spot focus. Three 10 min blocks at 90% with 3 min easy between them. 10 min warmup + 3 x 13 min + 11 min cooldown = 60 min.\", \"title\": \"Three Bridges\", \"summary\": \"Three steady sweet spot blocks with a cadence switch in the middle of each.\", \"chosen_focus\": \"sweet_spot\", \"chosen_total\": 60, \"steps\": [{\"kind\": \"warmup\", \"seconds\": 600, \"power_start\": 0.5, \"power_end\": 0.75, \"label\": \"easy build\"}, {\"kind\": \"repeat\", \"reps\": 3, \"label\": \"Bridges\", \"steps\": [{\"kind\": \"steady\", \"seconds\": 300, \"power_start\": 0.9, \"cadence\": 90}, {\"kind\": \"steady\", \"seconds\": 300, \"power_start\": 0.9, \"cadence\": 70, \"label\": \"same power, low cadence, stay seated and smooth\"}, {\"kind\": \"recovery\", \"seconds\": 180, \"power_start\": 0.5}]}, {\"kind\": \"cooldown\", \"seconds\": 660, \"power_start\": 0.6, \"power_end\": 0.4}]}"
     }
   ]
 }

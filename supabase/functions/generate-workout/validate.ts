@@ -1,6 +1,6 @@
 // Checks the workout Claude returns before it reaches the app.
 //
-// The tool schema already describes the shape, but the model doesn't always follow it:
+// Structured outputs guarantee the JSON shape, but not values that make sense:
 // power as a percent (90) instead of a fraction (0.9), a pace the athlete doesn't have,
 // a rest given in meters, or a session far from the requested length. Anything here that
 // the app can't safely use is reported as an error, so Claude can be asked to fix it.
@@ -55,7 +55,7 @@ const isRepeat = (s: any) => s && typeof s === 'object' && s.kind === 'repeat';
 export function validateWorkout(input: unknown, ctx: ValidationContext): ValidationResult {
   const errors: string[] = [];
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { ok: false, errors: ['The tool input must be an object.'] };
+    return { ok: false, errors: ['The workout must be an object.'] };
   }
   const w: Record<string, any> = structuredClone(input);
 

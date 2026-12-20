@@ -3,29 +3,11 @@
   "type": "message",
   "role": "assistant",
   "model": "claude-sonnet-5-5",
-  "stop_reason": "tool_use",
+  "stop_reason": "end_turn",
   "content": [
     {
-      "type": "tool_use",
-      "id": "toolu_fixture_run_broken",
-      "name": "create_workout",
-      "input": {
-        "plan": "Repetition focus, short ladder.",
-        "title": "Short Ladder",
-        "summary": "A ladder that comes up well short of the requested distance.",
-        "chosen_focus": "repetition",
-        "chosen_total": 7,
-        "steps": [
-          { "kind": "warmup", "distance_m": 1609.344, "pace": "easy" },
-          { "kind": "repeat", "reps": 2, "steps": [
-            { "kind": "run", "distance_m": 400, "pace": "mile" },
-            { "kind": "rest", "distance_m": 200, "pace": "rest" },
-            { "kind": "run", "distance_m": 200, "pace": "fast_rep" },
-            { "kind": "sprint", "distance_m": 100, "pace": "sprint" }
-          ] },
-          { "kind": "cooldown", "distance_m": 800, "pace": "easy" }
-        ]
-      }
+      "type": "text",
+      "text": "{\"plan\": \"Repetition focus, short ladder.\", \"title\": \"Short Ladder\", \"summary\": \"A ladder that comes up well short of the requested distance.\", \"chosen_focus\": \"repetition\", \"chosen_total\": 7, \"steps\": [{\"kind\": \"warmup\", \"distance_m\": 1609.344, \"pace\": \"easy\"}, {\"kind\": \"repeat\", \"reps\": 2, \"steps\": [{\"kind\": \"run\", \"distance_m\": 400, \"pace\": \"mile\"}, {\"kind\": \"rest\", \"distance_m\": 200, \"pace\": \"rest\"}, {\"kind\": \"run\", \"distance_m\": 200, \"pace\": \"fast_rep\"}, {\"kind\": \"sprint\", \"distance_m\": 100, \"pace\": \"sprint\"}]}, {\"kind\": \"cooldown\", \"distance_m\": 800, \"pace\": \"easy\"}]}"
     }
   ]
 }
