@@ -136,4 +136,7 @@ const bsZwo = toZwo(nbs);
 assert.ok(bsZwo.includes('<FreeRide Duration="12" FlatRoad="1">') && !bsZwo.includes('IntervalsT'));
 console.log(`Bike sprints 60 min -> ${nbs.steps[1].reps} sprints, all 12 s, ERG off`);
 
+// Edge function validation and retry (supabase/functions/generate-workout).
+await import('./generate-workout.test.mjs');
+
 console.log('\nAll tests passed');

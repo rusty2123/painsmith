@@ -3,6 +3,8 @@
 
 import { corsHeaders, json, requireUser, serviceClient } from '../_shared/common.ts';
 import { COACHING_GUIDE } from './coaching-guide.ts';
+import { ApiError, generateWorkout, type CallClaude } from './generate.ts';
+import type { ValidationContext } from './validate.ts';
 
 const MODEL = Deno.env.get('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
 const DAILY_LIMIT = Number(Deno.env.get('DAILY_LIMIT') || 30);
@@ -179,9 +181,8 @@ Deno.serve(async (req) => {
 
   // This model doesn't allow forcing a specific tool, so Claude is asked to call
   // create_workout and nudged once more if it answers in plain text instead.
-  const messages: any[] = [{ role: 'user', content: buildPrompt(body, recentTitles) }];
-  let call: any = null;
-  for (let attempt = 0; attempt < 2 && !call; attempt++) {
+  // The workout is then validated, and Claude gets one chance to fix any problems.
+  const callClaude: CallClaude = async (messages) => {
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -198,24 +199,34 @@ Deno.serve(async (req) => {
         messages,
       }),
     });
-
     if (!resp.ok) {
       const detail = await resp.text();
       console.error('Anthropic error', resp.status, detail);
       let reason = '';
       try { reason = JSON.parse(detail)?.error?.message || ''; } catch { reason = detail.slice(0, 200); }
-      return json({ error: `The AI request failed (${resp.status})${reason ? ': ' + reason : '. Try again in a moment.'}` }, 502);
+      throw new ApiError(`The AI request failed (${resp.status})${reason ? ': ' + reason : '. Try again in a moment.'}`);
     }
-    const result = await resp.json();
-    call = (result.content || []).find((c: any) => c.type === 'tool_use' && c.name === 'create_workout');
-    if (!call) {
-      console.warn('No tool call on attempt', attempt + 1, 'stop_reason:', result.stop_reason);
-      messages.push({ role: 'assistant', content: result.content });
-      messages.push({ role: 'user', content: 'Please call the create_workout tool now with the finished session.' });
-    }
+    return await resp.json();
+  };
+
+  const ctx: ValidationContext = {
+    sport: body.sport,
+    duration_minutes: body.duration_minutes ?? null,
+    total_miles: body.total_miles ?? null,
+    paces: body.sport === 'run' ? body.paces : undefined,
+  };
+  let outcome;
+  try {
+    outcome = await generateWorkout(buildPrompt(body, recentTitles), ctx, callClaude);
+  } catch (e) {
+    if (e instanceof ApiError) return json({ error: e.message }, e.status);
+    throw e;
   }
-  if (!call?.input?.steps?.length) return json({ error: 'The AI returned an empty workout. Try again.' }, 502);
+  if (!outcome.ok) {
+    console.error('Workout generation failed after', outcome.attempts, 'requests', outcome.problems);
+    return json({ error: outcome.error }, 502);
+  }
 
   await db.from('ai_usage').insert({ user_id: user.id });
-  return json({ workout: call.input, model: MODEL });
+  return json({ workout: outcome.workout, model: MODEL });
 });

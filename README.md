@@ -22,7 +22,7 @@ supabase/
     generate-workout/     Calls Claude, enforces a daily cap
     push-intervals/       Sends a workout to the user's Intervals.icu calendar
     admin-users/          Lets you add, reset and remove users
-tests/test.mjs            node tests/test.mjs
+tests/test.mjs            node tests/test.mjs (Node 22.18+)
 ```
 
 ## Setup (about 20 minutes)
