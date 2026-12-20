@@ -94,13 +94,11 @@ function schemaFor(leaf: Record<string, unknown>) {
       plan: { type: 'string', description: 'Think first: purpose, recovery logic, and the arithmetic for the total. 3-8 sentences.' },
       title: { type: 'string', description: 'Catchy, specific name, max 40 characters' },
       summary: { type: 'string', description: 'One or two sentences describing the session' },
-      why: { type: 'string', description: 'Coach rationale: what this trains and how it should feel, 2-4 sentences' },
-      tips: { type: 'array', items: { type: 'string' }, description: '2-4 short execution tips' },
       chosen_focus: { type: 'string', description: 'The focus key used (matters when the user said surprise me)' },
       chosen_total: { type: 'number', description: 'Total minutes (bike) or miles (run) you designed for' },
       steps: { type: 'array', items: { anyOf: [leaf, outerRepeat] } },
     },
-    required: ['plan', 'title', 'summary', 'why', 'tips', 'chosen_focus', 'chosen_total', 'steps'],
+    required: ['plan', 'title', 'summary', 'chosen_focus', 'chosen_total', 'steps'],
     additionalProperties: false,
   };
 }
