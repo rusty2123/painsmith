@@ -3,27 +3,11 @@
   "type": "message",
   "role": "assistant",
   "model": "claude-sonnet-5-5",
-  "stop_reason": "tool_use",
+  "stop_reason": "end_turn",
   "content": [
     {
-      "type": "tool_use",
-      "id": "toolu_fixture_bike_percent",
-      "name": "create_workout",
-      "input": {
-        "plan": "Sweet spot focus. 3 x 10 min at 90%.",
-        "title": "Percent Problems",
-        "summary": "Sweet spot blocks with power written as percentages by mistake.",
-        "chosen_focus": "sweet_spot",
-        "chosen_total": 60,
-        "steps": [
-          { "kind": "warmup", "seconds": 600, "power_start": 50, "power_end": 75 },
-          { "kind": "repeat", "reps": 3, "steps": [
-            { "kind": "steady", "seconds": 600, "power_start": 90 },
-            { "kind": "recovery", "seconds": 180, "power_start": 50 }
-          ] },
-          { "kind": "cooldown", "seconds": 660, "power_start": 60, "power_end": 40 }
-        ]
-      }
+      "type": "text",
+      "text": "{\"plan\": \"Sweet spot focus. 3 x 10 min at 90%.\", \"title\": \"Percent Problems\", \"summary\": \"Sweet spot blocks with power written as percentages by mistake.\", \"chosen_focus\": \"sweet_spot\", \"chosen_total\": 60, \"steps\": [{\"kind\": \"warmup\", \"seconds\": 600, \"power_start\": 50, \"power_end\": 75}, {\"kind\": \"repeat\", \"reps\": 3, \"steps\": [{\"kind\": \"steady\", \"seconds\": 600, \"power_start\": 90}, {\"kind\": \"recovery\", \"seconds\": 180, \"power_start\": 50}]}, {\"kind\": \"cooldown\", \"seconds\": 660, \"power_start\": 60, \"power_end\": 40}]}"
     }
   ]
 }

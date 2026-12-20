@@ -3,33 +3,11 @@
   "type": "message",
   "role": "assistant",
   "model": "claude-sonnet-5-5",
-  "stop_reason": "tool_use",
+  "stop_reason": "end_turn",
   "content": [
     {
-      "type": "tool_use",
-      "id": "toolu_fixture_run_ok",
-      "name": "create_workout",
-      "input": {
-        "plan": "Repetition focus with a ladder down so reps get shorter and faster as fatigue builds. 2 mi warmup, 2 sets of 700/500/300/100 with 400m jogs and a 400m walk between sets (2 x 2.42 mi), 1 mi cooldown, about 7.85 mi.",
-        "title": "Ladder Down",
-        "summary": "Two sets of a descending ladder from repetition pace to fast-rep pace.",
-        "chosen_focus": "repetition",
-        "chosen_total": 7,
-        "steps": [
-          { "kind": "warmup", "distance_m": 3218.688, "pace": "easy", "label": "drills + 4 strides" },
-          { "kind": "repeat", "reps": 2, "label": "Ladder", "steps": [
-            { "kind": "run", "distance_m": 700, "pace": "repetition" },
-            { "kind": "jog", "distance_m": 400, "pace": "jog" },
-            { "kind": "run", "distance_m": 500, "pace": "repetition" },
-            { "kind": "jog", "distance_m": 400, "pace": "jog" },
-            { "kind": "run", "distance_m": 300, "pace": "fast_rep" },
-            { "kind": "jog", "distance_m": 400, "pace": "jog" },
-            { "kind": "run", "distance_m": 100, "pace": "fast_rep", "seconds": 16 },
-            { "kind": "walk", "distance_m": 400, "pace": "walk" }
-          ] },
-          { "kind": "cooldown", "distance_m": 1609.344, "pace": "easy" }
-        ]
-      }
+      "type": "text",
+      "text": "{\"plan\": \"Repetition focus with a ladder down so reps get shorter and faster as fatigue builds. 2 mi warmup, 2 sets of 700/500/300/100 with 400m jogs and a 400m walk between sets (2 x 2.42 mi), 1 mi cooldown, about 7.85 mi.\", \"title\": \"Ladder Down\", \"summary\": \"Two sets of a descending ladder from repetition pace to fast-rep pace.\", \"chosen_focus\": \"repetition\", \"chosen_total\": 7, \"steps\": [{\"kind\": \"warmup\", \"distance_m\": 3218.688, \"pace\": \"easy\", \"label\": \"drills + 4 strides\"}, {\"kind\": \"repeat\", \"reps\": 2, \"label\": \"Ladder\", \"steps\": [{\"kind\": \"run\", \"distance_m\": 700, \"pace\": \"repetition\"}, {\"kind\": \"jog\", \"distance_m\": 400, \"pace\": \"jog\"}, {\"kind\": \"run\", \"distance_m\": 500, \"pace\": \"repetition\"}, {\"kind\": \"jog\", \"distance_m\": 400, \"pace\": \"jog\"}, {\"kind\": \"run\", \"distance_m\": 300, \"pace\": \"fast_rep\"}, {\"kind\": \"jog\", \"distance_m\": 400, \"pace\": \"jog\"}, {\"kind\": \"run\", \"distance_m\": 100, \"pace\": \"fast_rep\", \"seconds\": 16}, {\"kind\": \"walk\", \"distance_m\": 400, \"pace\": \"walk\"}]}, {\"kind\": \"cooldown\", \"distance_m\": 1609.344, \"pace\": \"easy\"}]}"
     }
   ]
 }

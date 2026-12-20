@@ -1,5 +1,5 @@
 // Tests for the generate-workout edge function's validation and retry, using recorded
-// Claude replies from tests/fixtures/claude-replies. Run with: node tests/test.mjs
+// Claude replies (structured JSON output) from tests/fixtures/claude-replies. Run with: node tests/test.mjs
 // (Node 22.18+ loads the .ts files directly.)
 
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { validateWorkout, runTotalMeters, METERS_PER_MILE } from '../supabase/fu
 import { generateWorkout, ApiError } from '../supabase/functions/generate-workout/generate.ts';
 
 const reply = (name) => JSON.parse(readFileSync(new URL(`./fixtures/claude-replies/${name}.json`, import.meta.url), 'utf8'));
-const toolInput = (name) => reply(name).content.find((c) => c.type === 'tool_use').input;
+const toolInput = (name) => JSON.parse(reply(name).content.find((c) => c.type === 'text').text);
 const paces = trainingPaces(computeVdot(5000, parseClock('19:57')));
 
 const bike60 = { sport: 'bike', duration_minutes: 60 };
@@ -22,7 +22,8 @@ function replay(...names) {
   const call = async (messages) => {
     sent.push(structuredClone(messages));
     assert.ok(names.length, 'Claude was called more often than expected');
-    return reply(names.shift());
+    const next = names.shift();
+    return typeof next === 'string' ? reply(next) : next;
   };
   return { call, sent };
 }
@@ -142,7 +143,7 @@ assert.ok(!validateWorkout(runWorkout([{ kind: 'rest', seconds: 600, pace: 'rest
 }
 
 {
-  // Invalid, then fixed: Claude gets the problems back as an error tool_result.
+  // Invalid, then fixed: Claude gets the problems back in a user message.
   const { call, sent } = replay('bike-power-as-percent', 'bike-sweet-spot-ok');
   const r = await generateWorkout('prompt', bike60, call);
   assert.ok(r.ok);
@@ -150,11 +151,9 @@ assert.ok(!validateWorkout(runWorkout([{ kind: 'rest', seconds: 600, pace: 'rest
   const second = sent[1];
   assert.equal(second.length, 3);
   assert.equal(second[1].role, 'assistant');
-  const [result] = second[2].content;
-  assert.equal(result.type, 'tool_result');
-  assert.equal(result.tool_use_id, 'toolu_fixture_bike_percent');
-  assert.equal(result.is_error, true);
-  assert.match(result.content, /fraction of FTP/);
+  assert.equal(second[2].role, 'user');
+  assert.match(second[2].content, /The workout was rejected/);
+  assert.match(second[2].content, /fraction of FTP/);
 }
 
 {
@@ -169,27 +168,22 @@ assert.ok(!validateWorkout(runWorkout([{ kind: 'rest', seconds: 600, pace: 'rest
 }
 
 {
-  // Plain text, nudged, then a valid workout.
-  const { call, sent } = replay('text-only', 'run-repetition-ladder-ok');
-  const r = await generateWorkout('prompt', run7, call);
-  assert.ok(r.ok);
-  assert.equal(sent[1].at(-1).content, 'Please call the create_workout tool now with the finished session.');
-}
-
-{
-  // Plain text twice: give up without a third request.
-  const { call, sent } = replay('text-only', 'text-only');
+  // A reply that isn't JSON (shouldn't happen with structured outputs): fail without retrying.
+  const { call, sent } = replay('text-only');
   const r = await generateWorkout('prompt', bike60, call);
   assert.ok(!r.ok);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 1);
+  assert.match(r.error, /did not return a workout/);
 }
 
 {
-  // Plain text, then invalid, then fixed: both the nudge and the retry are allowed, three requests at most.
-  const { call, sent } = replay('text-only', 'bike-power-as-percent', 'bike-sweet-spot-ok');
-  const r = await generateWorkout('prompt', bike60, call);
-  assert.ok(r.ok);
-  assert.equal(sent.length, 3);
+  // Cut off at max_tokens or refused: fail without retrying.
+  for (const stop_reason of ['max_tokens', 'refusal']) {
+    const { call, sent } = replay({ ...reply('bike-sweet-spot-ok'), stop_reason });
+    const r = await generateWorkout('prompt', bike60, call);
+    assert.ok(!r.ok);
+    assert.equal(sent.length, 1);
+  }
 }
 
 {

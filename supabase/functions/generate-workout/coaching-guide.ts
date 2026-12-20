@@ -141,5 +141,4 @@ train sprints.
   fractions of FTP.
 - One level of nested repeats is allowed (a repeat inside a repeat).
 - Fill "plan" first: the session's purpose, the recovery logic you chose, and the arithmetic for the total.
-- Always deliver the session by calling the create_workout tool. Don't reply with plain text.
 `;

@@ -49,6 +49,7 @@ const runLeaf = {
     label: { type: 'string', description: 'Optional short cue, max 40 characters.' },
   },
   required: ['kind', 'pace'],
+  additionalProperties: false,
 };
 const bikeLeaf = {
   type: 'object',
@@ -61,6 +62,7 @@ const bikeLeaf = {
     label: { type: 'string', description: 'Optional short cue shown on screen, max 40 characters.' },
   },
   required: ['kind', 'seconds', 'power_start'],
+  additionalProperties: false,
 };
 
 function schemaFor(leaf: Record<string, unknown>) {
@@ -68,21 +70,23 @@ function schemaFor(leaf: Record<string, unknown>) {
     type: 'object',
     properties: {
       kind: { type: 'string', enum: ['repeat'] },
-      reps: { type: 'integer', minimum: 1, maximum: 40 },
+      reps: { type: 'integer', description: '1 to 40' },
       label: { type: 'string' },
       steps: { type: 'array', items: leaf },
     },
     required: ['kind', 'reps', 'steps'],
+    additionalProperties: false,
   };
   const outerRepeat = {
     type: 'object',
     properties: {
       kind: { type: 'string', enum: ['repeat'] },
-      reps: { type: 'integer', minimum: 1, maximum: 20 },
+      reps: { type: 'integer', description: '1 to 20' },
       label: { type: 'string', description: 'Set name, e.g. "Ladder"' },
       steps: { type: 'array', items: { anyOf: [leaf, innerRepeat] } },
     },
     required: ['kind', 'reps', 'steps'],
+    additionalProperties: false,
   };
   return {
     type: 'object',
@@ -95,6 +99,7 @@ function schemaFor(leaf: Record<string, unknown>) {
       steps: { type: 'array', items: { anyOf: [leaf, outerRepeat] } },
     },
     required: ['plan', 'title', 'summary', 'chosen_focus', 'chosen_total', 'steps'],
+    additionalProperties: false,
   };
 }
 
@@ -137,7 +142,7 @@ function buildPrompt(body: Record<string, any>, recentTitles: string[]) {
   }
   if (recentTitles.length) lines.push(`Recent sessions this athlete already got (make this one clearly different): ${recentTitles.join('; ')}.`);
   if (notes) lines.push(`Athlete note: ${notes}`);
-  lines.push('Follow the coaching guide, especially the recovery rules. Call create_workout with the finished session.');
+  lines.push('Follow the coaching guide, especially the recovery rules. Return the finished session as JSON in the required format.');
   return lines.join('\n\n');
 }
 
@@ -173,14 +178,10 @@ Deno.serve(async (req) => {
     .order('created_at', { ascending: false }).limit(8);
   const recentTitles = (recent || []).map((r) => r.title).filter(Boolean);
 
-  const tool = {
-    name: 'create_workout',
-    description: 'Return the finished structured workout.',
-    input_schema: schemaFor(body.sport === 'bike' ? bikeLeaf : runLeaf),
-  };
+  const schema = schemaFor(body.sport === 'bike' ? bikeLeaf : runLeaf);
 
-  // This model doesn't allow forcing a specific tool, so Claude is asked to call
-  // create_workout and nudged once more if it answers in plain text instead.
+  // Structured outputs make Claude reply with JSON that matches the schema, so there is
+  // no tool call to force or nudge (current models reject a forced tool_choice anyway).
   // The workout is then validated, and Claude gets one chance to fix any problems.
   const callClaude: CallClaude = async (messages) => {
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
@@ -194,8 +195,7 @@ Deno.serve(async (req) => {
         model: MODEL,
         max_tokens: 16000,
         system: [{ type: 'text', text: COACHING_GUIDE, cache_control: { type: 'ephemeral' } }],
-        tools: [tool],
-        tool_choice: { type: 'auto' },
+        output_config: { format: { type: 'json_schema', schema } },
         messages,
       }),
     });
