@@ -1,5 +1,6 @@
 // Generates a creative bike or run workout with Claude.
 // Secrets: ANTHROPIC_API_KEY (required), ANTHROPIC_MODEL (optional), DAILY_LIMIT (optional).
+// Deployed automatically from main by the Supabase GitHub integration.
 
 import { corsHeaders, json, requireUser, serviceClient } from '../_shared/common.ts';
 import { COACHING_GUIDE } from './coaching-guide.ts';
