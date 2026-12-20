@@ -1,0 +1,12 @@
+# Supabase project config. The Supabase GitHub integration reads this file on
+# every push to main and deploys only the edge functions declared below.
+project_id = "painsmith"
+
+[functions.generate-workout]
+verify_jwt = true
+
+[functions.push-intervals]
+verify_jwt = true
+
+[functions.admin-users]
+verify_jwt = true
