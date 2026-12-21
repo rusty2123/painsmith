@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0f1115"/>
+  <rect width="512" height="512" rx="112" fill="#050507"/>
   <!-- anvil -->
   <path d="M96 236h250c0 40 30 62 70 66v24c-46 0-78-14-96-36l-10 56h40v34H162v-34h40l-14-52c-46-6-82-30-92-58z" fill="#f97316"/>
   <!-- sparks -->

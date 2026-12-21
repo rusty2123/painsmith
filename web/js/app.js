@@ -10,6 +10,7 @@ import {
   zoneFor, RUN_COLORS, RUN_HEIGHT,
 } from './workout.js';
 import { toZwo, zwoFilename, toIntervalsText } from './export.js';
+import { burst, celebrate } from './fx.js';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const app = document.getElementById('app');
@@ -439,7 +440,7 @@ const LOADING_LINES = [
 async function generate(request) {
   if (state.busy) return;
   state.busy = true;
-  app.innerHTML = `<div class="loader"><div class="spinner"></div><h2 id="loading-line">${pick(LOADING_LINES)}</h2><p class="muted small">This usually takes 10–30 seconds.</p></div>`;
+  app.innerHTML = `<div class="loader"><div class="forge" aria-hidden="true"><div class="spinner"></div><span></span><span></span><span></span><span></span><span></span><span></span></div><h2 id="loading-line">${pick(LOADING_LINES)}</h2><p class="muted small">This usually takes 10–30 seconds.</p></div>`;
   const ticker = setInterval(() => {
     const el = document.getElementById('loading-line');
     if (el) el.textContent = pick(LOADING_LINES);
@@ -468,6 +469,7 @@ async function generate(request) {
     if (location.hash === '#/result') renderResult();
     else location.hash = '#/result';
     window.scrollTo(0, 0);
+    celebrate();
   } catch (err) {
     app.innerHTML = `<div class="card"><h1>That didn’t work</h1><p class="error-text">${esc(err.message)}</p>
       <div class="row"><button data-act="retry">Try again</button><button class="btn-secondary" data-act="restart">Start over</button></div></div>`;
@@ -492,7 +494,7 @@ function bikeGraph(workout) {
     const p2 = (['warmup', 'cooldown', 'ramp'].includes(s.kind) && s.power_end != null) ? s.power_end : p1;
     const y1 = H - (p1 / maxP) * H, y2 = H - (p2 / maxP) * H;
     const color = zoneFor(Math.max(p1, p2)).color;
-    const poly = `<polygon points="${x.toFixed(1)},${H} ${x.toFixed(1)},${y1.toFixed(1)} ${(x + w).toFixed(1)},${y2.toFixed(1)} ${(x + w).toFixed(1)},${H}" fill="${color}" stroke="#0f1115" stroke-width="1"/>`;
+    const poly = `<polygon points="${x.toFixed(1)},${H} ${x.toFixed(1)},${y1.toFixed(1)} ${(x + w).toFixed(1)},${y2.toFixed(1)} ${(x + w).toFixed(1)},${H}" fill="${color}" stroke="#0b0b0e" stroke-width="1"/>`;
     x += w;
     return poly;
   }).join('');
@@ -510,7 +512,7 @@ function runGraph(workout, paces) {
   const bars = flat.map((s, i) => {
     const w = (secs[i] / total) * W;
     const h = (RUN_HEIGHT[s.pace] ?? 0.4) * H;
-    const r = `<rect x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${h.toFixed(1)}" fill="${RUN_COLORS[s.pace] || '#3b82f6'}" stroke="#0f1115" stroke-width="1"/>`;
+    const r = `<rect x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${h.toFixed(1)}" fill="${RUN_COLORS[s.pace] || '#3b82f6'}" stroke="#0b0b0e" stroke-width="1"/>`;
     x += w;
     return r;
   }).join('');
@@ -643,6 +645,7 @@ function renderResult() {
         action: 'push', sport, name: workout.title, description: icuText,
         date: document.getElementById('push-date').value || todayISO(), moving_time: secs,
       });
+      burst(btn);
       toast(sport === 'bike' ? 'Sent! It should appear in Zwift within a few minutes.' : 'Sent! It will sync to your watch on its next sync.');
     } catch (err) { toast(err.message, true); }
     btn.disabled = false;

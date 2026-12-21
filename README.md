@@ -16,6 +16,8 @@ web/                      Static site (host anywhere)
   js/workout.js           Totals, fitting the workout to the requested length
   js/export.js            .zwo and Intervals.icu text
   js/app.js               The app
+  js/fx.js                Sparkles, waves, page transitions and spark bursts
+  vendor/                 tsParticles confetti bundle (MIT), served locally
 supabase/
   migrations/001_init.sql Tables + row level security
   migrations/002_grants.sql Table privileges for the API roles
