@@ -15,6 +15,9 @@ export type ValidationContext = {
   total_miles?: number | null;
   // Run only: the athlete's paces, seconds per mile, keyed by pace name.
   paces?: Record<string, { target: number }>;
+  // Run only: how the athlete wants hard reps and jog recoveries measured. Null means either is fine.
+  rep_units?: 'time' | 'distance' | null;
+  rest_units?: 'time' | 'distance' | null;
 };
 
 export type ValidationResult =
@@ -173,10 +176,27 @@ function checkRunLeaf(s: any, where: string, ctx: ValidationContext): string[] {
   } else if (!hasMeters && !hasSeconds) {
     errors.push(`Step ${where}: give distance_m or seconds.`);
   } else if (hasMeters && hasSeconds) {
-    // The app reads distance for miles and seconds for time, so both would disagree. Keep distance.
-    delete s.seconds;
+    // The app reads distance for miles and seconds for time, so both would disagree.
+    // Keep whichever the athlete asked for, or distance.
+    if (wantedUnits(s, ctx) === 'time') delete s.distance_m;
+    else delete s.seconds;
+  } else {
+    const wanted = wantedUnits(s, ctx);
+    const what = s.kind === 'jog' ? 'jog recoveries' : 'reps';
+    if (wanted === 'time' && !hasSeconds) {
+      errors.push(`Step ${where} (${s.kind}): the athlete wants ${what} measured by time. Use seconds, not distance_m.`);
+    } else if (wanted === 'distance' && !hasMeters) {
+      errors.push(`Step ${where} (${s.kind}): the athlete wants ${what} measured by distance. Use distance_m, not seconds.`);
+    }
   }
   return errors;
+}
+
+// The unit the athlete asked for on this step, if any: hard run reps and jog recoveries.
+function wantedUnits(s: any, ctx: ValidationContext) {
+  if (s.kind === 'run' && s.pace !== 'easy') return ctx.rep_units || null;
+  if (s.kind === 'jog') return ctx.rest_units || null;
+  return null;
 }
 
 // Leaf steps with repeats expanded.

@@ -112,6 +112,40 @@ const pick = <T>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 type Pace = { target: number; fast: number; slow: number };
 
+const UNITS = ['time', 'distance'];
+const STYLES = ['simple', 'mixed'];
+// Null means "surprise me".
+const oneOf = (x: unknown, allowed: string[]) => (allowed.includes(x as string) ? (x as string) : null);
+
+// The athlete's choice between plain repeats and a creative structure.
+function styleLines(style: string | null, sport: 'bike' | 'run', spark: string): string[] {
+  const examples = sport === 'bike'
+    ? '5 x 5 min VO2 max, 3 x 12 min sweet spot, 2 x 20 min FTP'
+    : '5 x 1000m at interval pace, 3 x 10 min threshold, 8 x 400m repetition';
+  const simple = `The main set is identical reps at the focus intensity with the same recovery after each, like ${examples}. `
+    + 'No ladders, pyramids, mixed paces, surges or finishers: skip the creativity checklist for the main set. '
+    + 'Normal warmup and cooldown (strides or openers in the warmup are fine). If the volume needs it, split the reps into '
+    + '2-3 identical sets with a longer break between them.';
+  if (style === 'simple') return [`Session style: SIMPLE REPEATS. The athlete wants a classic, no-frills session. ${simple}`];
+  if (style === 'mixed') {
+    return ['Session style: mixed. The athlete wants variety and a creative structure.',
+      `Creative spark (use it, twist it, or ignore it if something better fits): ${spark}.`];
+  }
+  return [`Session style: surprise me. Either give a creative structure, or a simple-repeats session (${simple}) Pick what suits the focus today.`,
+    `Creative spark if you go creative (use it, twist it, or ignore it): ${spark}.`];
+}
+
+function unitLines(repUnits: string | null, restUnits: string | null): string[] {
+  const lines: string[] = [];
+  if (repUnits === 'time') lines.push('Reps by TIME: every hard "run" step (any pace except easy) uses seconds, not distance_m. Example: 5 x 3 min, not 5 x 800m.');
+  else if (repUnits === 'distance') lines.push('Reps by DISTANCE: every hard "run" step (any pace except easy) uses distance_m, not seconds. Example: 5 x 800m, not 5 x 3 min.');
+  else lines.push('Rep units: surprise me. Measure the reps by time or distance, whichever suits the session.');
+  if (restUnits === 'time') lines.push('Jog recoveries by TIME: every "jog" step uses seconds, not distance_m (e.g. 2 min jog).');
+  else if (restUnits === 'distance') lines.push('Jog recoveries by DISTANCE: every "jog" step uses distance_m, not seconds (e.g. 400m jog).');
+  else lines.push('Jog recovery units: surprise me. Give jogs in time or distance, whichever suits the session.');
+  return lines;
+}
+
 function buildPrompt(body: Record<string, any>, recentTitles: string[]) {
   const notes = String(body.notes || '').slice(0, 300).trim();
   const lines: string[] = [];
@@ -124,7 +158,7 @@ function buildPrompt(body: Record<string, any>, recentTitles: string[]) {
     lines.push(body.duration_minutes
       ? `Total length: exactly ${body.duration_minutes} minutes including warmup and cooldown.`
       : 'Total length: surprise me. Choose 45-105 minutes that suit the focus and set chosen_total.');
-    lines.push(`Creative spark (use it, twist it, or ignore it if something better fits): ${pick(BIKE_SPARKS)}.`);
+    lines.push(...styleLines(oneOf(body.style, STYLES), 'bike', pick(BIKE_SPARKS)));
   } else {
     const paces: Record<string, Pace> = body.paces || {};
     const paceLines = Object.entries(paces)
@@ -139,7 +173,8 @@ function buildPrompt(body: Record<string, any>, recentTitles: string[]) {
     lines.push(body.total_miles
       ? `Total distance: ${body.total_miles} miles including warmup, recoveries and cooldown.`
       : 'Total distance: surprise me. Choose a total that suits this athlete and focus (3-10 miles) and set chosen_total.');
-    lines.push(`Creative spark (use it, twist it, or ignore it if something better fits): ${pick(RUN_SPARKS)}.`);
+    if (body.focus !== 'easy') lines.push(...unitLines(oneOf(body.rep_units, UNITS), oneOf(body.rest_units, UNITS)));
+    lines.push(...styleLines(oneOf(body.style, STYLES), 'run', pick(RUN_SPARKS)));
   }
   if (recentTitles.length) lines.push(`Recent sessions this athlete already got (make this one clearly different): ${recentTitles.join('; ')}.`);
   if (notes) lines.push(`Athlete note: ${notes}`);
@@ -215,6 +250,8 @@ Deno.serve(async (req) => {
     duration_minutes: body.duration_minutes ?? null,
     total_miles: body.total_miles ?? null,
     paces: body.sport === 'run' ? body.paces : undefined,
+    rep_units: body.sport === 'run' && body.focus !== 'easy' ? oneOf(body.rep_units, UNITS) as 'time' | 'distance' | null : null,
+    rest_units: body.sport === 'run' && body.focus !== 'easy' ? oneOf(body.rest_units, UNITS) as 'time' | 'distance' | null : null,
   };
   let outcome;
   try {

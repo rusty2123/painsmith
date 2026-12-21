@@ -130,6 +130,32 @@ assert.ok(!validateWorkout(runWorkout([{ ...easy7, distance_m: 20000 }]), run7).
 // Standing rest only is no run at all.
 assert.ok(!validateWorkout(runWorkout([{ kind: 'rest', seconds: 600, pace: 'rest' }]), run7).ok);
 
+// Rep and jog units the athlete asked for.
+{
+  const ladder = toolInput('run-repetition-ladder-ok');
+  assert.ok(validateWorkout(ladder, { ...run7, rep_units: 'distance', rest_units: 'distance' }).ok);
+  const byTime = validateWorkout(ladder, { ...run7, rep_units: 'time', rest_units: 'time' });
+  assert.ok(!byTime.ok);
+  assert.ok(byTime.errors.some((e) => /Step 2\.1 \(run\): the athlete wants reps measured by time/.test(e)), byTime.errors.join('\n'));
+  assert.ok(byTime.errors.some((e) => /Step 2\.2 \(jog\): the athlete wants jog recoveries measured by time/.test(e)));
+  // Warmup, cooldown, walks and easy running can use either unit.
+  assert.ok(!byTime.errors.some((e) => /Step (1|3|2\.8)\b/.test(e)), byTime.errors.join('\n'));
+  // Reps by time, jogs by distance.
+  const timed = runWorkout([
+    { ...easy7, distance_m: 3 * METERS_PER_MILE },
+    { kind: 'repeat', reps: 5, steps: [{ kind: 'run', seconds: 180, pace: 'interval' }, { kind: 'jog', distance_m: 400, pace: 'jog' }] },
+    { ...easy7, distance_m: 2 * METERS_PER_MILE },
+  ]);
+  assert.ok(validateWorkout(timed, { ...run7, rep_units: 'time', rest_units: 'distance' }).ok);
+  assert.ok(!validateWorkout(timed, { ...run7, rep_units: 'distance' }).ok);
+  assert.ok(!validateWorkout(timed, { ...run7, rest_units: 'time' }).ok);
+  // A step with both keeps the unit asked for.
+  const both = validateWorkout(runWorkout([easy7, { kind: 'run', seconds: 16, distance_m: 100, pace: 'fast_rep' }]), { ...run7, rep_units: 'time' });
+  assert.ok(both.ok);
+  assert.equal(both.workout.steps[1].seconds, 16);
+  assert.equal(both.workout.steps[1].distance_m, undefined);
+}
+
 // --- generateWorkout retry flow ---
 
 {

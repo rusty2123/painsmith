@@ -181,13 +181,17 @@ function newWizard() {
     raceDistance: p.race_distance || '5k',
     raceTime: p.race_time_seconds ? formatClock(p.race_time_seconds) : '',
     miles: '', milesSurprise: false,
+    repUnits: null, restUnits: null, style: null,
     notes: '',
   };
 }
 
+// Easy runs have no hard reps, so they skip the rep and recovery questions.
 const wizardSteps = (w) => (w.sport === 'bike'
-  ? ['sport', 'bike_focus', 'bike_length', 'notes']
-  : w.sport === 'run' ? ['sport', 'race', 'run_focus', 'run_miles', 'notes'] : ['sport']);
+  ? ['sport', 'bike_focus', 'style', 'bike_length', 'notes']
+  : w.sport === 'run'
+    ? ['sport', 'race', 'run_focus', ...(w.focus === 'easy' ? [] : ['rep_units', 'rest_units']), 'style', 'run_miles', 'notes']
+    : ['sport']);
 
 function wizardVdot(w) {
   const dist = RACE_DISTANCES.find((d) => d.id === w.raceDistance);
@@ -208,6 +212,7 @@ function renderWizard() {
   const body = {
     sport: stepSport, bike_focus: stepBikeFocus, bike_length: stepBikeLength,
     race: stepRace, run_focus: stepRunFocus, run_miles: stepRunMiles, notes: stepNotes,
+    rep_units: stepRepUnits, rest_units: stepRestUnits, style: stepStyle,
   }[key](w);
   app.innerHTML = `<div class="progress">${progress}</div>${body}<div class="nav-row">${back}<span id="next-slot"></span></div>`;
   wireWizard(key);
@@ -284,6 +289,46 @@ function stepRunFocus(w) {
     </div>`;
 }
 
+function stepRepUnits(w) {
+  return `<h1>Measure your reps by distance or time?</h1>
+    <p class="muted">How the hard parts of the run are counted.</p>
+    <div class="choices">
+      ${choice('distance', 'Distance', '📏', 'Like 6 × 800m', w.repUnits === 'distance')}
+      ${choice('time', 'Time', '⏱️', 'Like 6 × 3 min', w.repUnits === 'time')}
+      ${surpriseChoice(w.repUnits === 'surprise')}
+    </div>`;
+}
+
+function stepRestUnits(w) {
+  return `<h1>And the jog recoveries?</h1>
+    <p class="muted">The easy jogging between reps. Standing rest is always timed.</p>
+    <div class="choices">
+      ${choice('distance', 'Distance', '📏', 'Like a 400m jog', w.restUnits === 'distance')}
+      ${choice('time', 'Time', '⏱️', 'Like a 2 min jog', w.restUnits === 'time')}
+      ${surpriseChoice(w.restUnits === 'surprise')}
+    </div>`;
+}
+
+// An example of a simple, same-every-rep session for the chosen focus.
+const SIMPLE_EXAMPLES = {
+  bike: { endurance: '2 × 20 min steady', sweet_spot: '3 × 12 min', ftp: '2 × 20 min', vo2: '5 × 5 min', sprint: '8 × 15 s sprints' },
+  run_distance: { easy: 'one steady easy run', marathon: '3 × 2 mi', threshold: '4 × 1 mi', interval: '5 × 1000m', repetition: '8 × 400m', fast_rep: '6 × 200m', sprint: '8 × 60m' },
+  run_time: { easy: 'one steady easy run', marathon: '3 × 15 min', threshold: '3 × 10 min', interval: '5 × 3 min', repetition: '8 × 75 s', fast_rep: '6 × 35 s', sprint: '8 × 10 s' },
+};
+
+function stepStyle(w) {
+  const table = w.sport === 'bike' ? SIMPLE_EXAMPLES.bike : w.repUnits === 'time' ? SIMPLE_EXAMPLES.run_time : SIMPLE_EXAMPLES.run_distance;
+  const example = table[w.focus] || (w.sport === 'bike' ? '5 × 5 min or 3 × 12 min' : '5 × 1000m or 3 × 10 min');
+  const mixed = w.sport === 'bike' ? 'Ladders, over-unders, surges and changing efforts' : 'Ladders, pyramids, cut-downs and changing paces';
+  return `<h1>Keep it simple or mix it up?</h1>
+    <p class="muted">How the main set is built.</p>
+    <div class="choices">
+      ${choice('simple', 'Simple repeats', '🔁', `Same rep, same effort. Like ${example}`, w.style === 'simple')}
+      ${choice('mixed', 'Mix it up', '🧩', mixed, w.style === 'mixed')}
+      ${surpriseChoice(w.style === 'surprise')}
+    </div>`;
+}
+
 function stepRunMiles(w) {
   const quick = [3, 4, 5, 6, 7, 8, 10];
   return `<h1>How far in total?</h1>
@@ -302,8 +347,15 @@ function stepNotes(w) {
   const summary = w.sport === 'bike'
     ? `${focusLabel('bike', w.focus)} ride · ${w.durationSurprise ? 'surprise length' : formatDuration((w.hours * 60 + w.minutes) * 60)}`
     : `${focusLabel('run', w.focus)} run · ${w.milesSurprise ? 'surprise distance' : `${w.miles} mi`} · VDOT ${wizardVdot(w)?.toFixed(1)}`;
+  const unitText = (u, what) => (u === 'time' ? `${what} by time` : u === 'distance' ? `${what} by distance` : null);
+  const styleText = { simple: 'simple repeats', mixed: 'mixed up' }[w.style];
+  const extras = [
+    styleText,
+    w.sport === 'run' && w.focus !== 'easy' ? unitText(w.repUnits, 'reps') : null,
+    w.sport === 'run' && w.focus !== 'easy' ? unitText(w.restUnits, 'jogs') : null,
+  ].filter(Boolean).join(' · ');
   return `<h1>Anything else?</h1>
-    <p class="muted">${esc(summary)}</p>
+    <p class="muted">${esc(summary)}${extras ? `<br>${esc(extras)}` : ''}</p>
     <label for="notes">Optional note for the coach</label>
     <textarea id="notes" maxlength="300" placeholder="e.g. on a track, legs feel heavy">${esc(w.notes)}</textarea>
     <div class="chips">${ideas.map((i) => `<button class="chip" data-idea="${esc(i)}">+ ${esc(i)}</button>`).join('')}</div>
@@ -337,6 +389,10 @@ function wireWizard(key) {
   }
   if (key === 'bike_focus' || key === 'run_focus') {
     app.querySelectorAll('[data-choice]').forEach((b) => b.onclick = () => { w.focus = b.dataset.choice; advance(); });
+  }
+  const field = { rep_units: 'repUnits', rest_units: 'restUnits', style: 'style' }[key];
+  if (field) {
+    app.querySelectorAll('[data-choice]').forEach((b) => b.onclick = () => { w[field] = b.dataset.choice; advance(); });
   }
   if (key === 'bike_length') {
     const h = document.getElementById('hours'), m = document.getElementById('minutes');
@@ -416,6 +472,7 @@ function buildRequest(w) {
       sport: 'bike',
       focus: w.focus || 'surprise',
       duration_minutes: w.durationSurprise ? null : w.hours * 60 + w.minutes,
+      style: w.style || 'surprise',
       notes: w.notes.trim(),
     };
   }
@@ -426,6 +483,9 @@ function buildRequest(w) {
     total_miles: w.milesSurprise ? null : Number(w.miles),
     vdot: Math.round(vdot * 10) / 10,
     paces: trainingPaces(vdot),
+    style: w.style || 'surprise',
+    rep_units: w.focus === 'easy' ? 'surprise' : w.repUnits || 'surprise',
+    rest_units: w.focus === 'easy' ? 'surprise' : w.restUnits || 'surprise',
     notes: w.notes.trim(),
   };
 }
